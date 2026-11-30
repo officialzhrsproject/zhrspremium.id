@@ -1181,6 +1181,10 @@
             </div>
             <div class="sm:col-span-2">
               <label class="block text-xs font-medium text-slate-300 mb-1">Jam Operasional</label>
+              <label class="mb-3 inline-flex items-center gap-2 text-xs text-slate-300">
+                <input id="cfgOpen24Hours" type="checkbox" class="h-4 w-4 rounded border-line accent-emerald-500" />
+                Buka 24 Jam
+              </label>
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label for="cfgOpeningHour" class="block text-[11px] text-slate-500 mb-1">Jam Buka</label>
@@ -1223,6 +1227,40 @@
 
         <!-- Tab 2: Products -->
         <div id="adminTab-products" class="admin-tab-pane hidden space-y-5">
+          <form id="adminAddProductForm" class="rounded-xl border border-line bg-slatebg p-4 space-y-4">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-950">Tambah Produk Baru</h3>
+              <p class="mt-1 text-xs text-slate-500">Pilih kategori, tambahkan paket harga, dan unggah logo produk.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="text-xs font-medium text-slate-600">Nama Produk
+                <input id="newProductName" type="text" required maxlength="80" class="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900" />
+              </label>
+              <label class="text-xs font-medium text-slate-600">Kategori
+                <select id="newProductCategory" required class="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900"></select>
+              </label>
+              <label class="sm:col-span-2 text-xs font-medium text-slate-600">Deskripsi
+                <textarea id="newProductDescription" rows="2" maxlength="300" class="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900" placeholder="Deskripsi singkat produk (opsional)"></textarea>
+              </label>
+              <label class="text-xs font-medium text-slate-600">Stok Awal
+                <input id="newProductStock" type="number" min="0" step="1" value="0" required class="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900" />
+              </label>
+              <div>
+                <label for="newProductLogo" class="block text-xs font-medium text-slate-600">Foto Logo (opsional)</label>
+                <input id="newProductLogo" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900" />
+                <p class="mt-1 text-[11px] text-slate-500">PNG, JPG, atau WebP; maksimal 8 MB. Logo akan dikompres agar tersimpan di Cloudflare.</p>
+                <img id="newProductLogoPreview" alt="Pratinjau logo produk" class="hidden mt-2 h-16 w-16 rounded-xl border border-slate-200 object-contain bg-white" />
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-semibold text-slate-700">Paket dan Harga</label>
+                <button id="addProductPackageBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-line text-slate-700 hover:bg-slate-100">Tambah Paket</button>
+              </div>
+              <div id="newProductPackageRows" class="space-y-2"></div>
+            </div>
+            <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">Tambah Produk</button>
+          </form>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
               <div class="text-xs font-semibold text-emerald-300">Total Produk Terjual</div>
@@ -2189,7 +2227,12 @@
             } else {
               minuteSelect.disabled = false;
             }
+            syncOpen24HoursControl();
           });
+          minuteSelect.addEventListener('change', syncOpen24HoursControl);
+        });
+        document.getElementById('cfgOpen24Hours').addEventListener('change', event => {
+          setOpen24Hours(event.currentTarget.checked);
         });
       }
 
@@ -2209,6 +2252,37 @@
         minuteSelect.value = minute;
         minuteSelect.disabled = hour === '24';
         return hourSelect.value === hour && minuteSelect.value === minute;
+      }
+
+      function syncOpen24HoursControl(preservePreviousSchedule = false) {
+        const toggle = document.getElementById('cfgOpen24Hours');
+        const isOpen24Hours = getOperatingTime('Opening') === '00:00' &&
+          getOperatingTime('Closing') === '24:00';
+        toggle.checked = isOpen24Hours;
+        ['Opening', 'Closing'].forEach(prefix => {
+          const hourSelect = document.getElementById(`cfg${prefix}Hour`);
+          const minuteSelect = document.getElementById(`cfg${prefix}Minute`);
+          hourSelect.disabled = isOpen24Hours;
+          minuteSelect.disabled = isOpen24Hours || hourSelect.value === '24';
+        });
+        if (!preservePreviousSchedule) {
+          delete toggle.dataset.previousOpeningTime;
+          delete toggle.dataset.previousClosingTime;
+        }
+      }
+
+      function setOpen24Hours(enabled) {
+        const toggle = document.getElementById('cfgOpen24Hours');
+        if (enabled) {
+          toggle.dataset.previousOpeningTime = getOperatingTime('Opening') || DEFAULT_STATE.brand.openingTime;
+          toggle.dataset.previousClosingTime = getOperatingTime('Closing') || DEFAULT_STATE.brand.closingTime;
+          setOperatingTime('Opening', '00:00');
+          setOperatingTime('Closing', '24:00');
+        } else {
+          setOperatingTime('Opening', toggle.dataset.previousOpeningTime || DEFAULT_STATE.brand.openingTime);
+          setOperatingTime('Closing', toggle.dataset.previousClosingTime || DEFAULT_STATE.brand.closingTime);
+        }
+        syncOpen24HoursControl(enabled);
       }
 
       function readGoogleSheetOperatingHours(csvText) {
@@ -2433,6 +2507,7 @@
 
           setOperatingTime('Opening', hours.openingTime);
           setOperatingTime('Closing', hours.closingTime);
+          syncOpen24HoursControl();
           renderStoreStatus();
           const syncedAt = new Date().toLocaleTimeString('id-ID');
           updateOperatingHoursSyncStatus(
@@ -4149,6 +4224,7 @@
         document.getElementById('cfgTagline').value = state.brand.tagline;
         setOperatingTime('Opening', state.brand.openingTime || DEFAULT_STATE.brand.openingTime);
         setOperatingTime('Closing', state.brand.closingTime || DEFAULT_STATE.brand.closingTime);
+        syncOpen24HoursControl();
         document.getElementById('cfgBannerBadge').value = state.brand.bannerBadge;
         document.getElementById('cfgBannerTitle').value = state.brand.bannerTitle;
         document.getElementById('cfgBannerDesc').value = state.brand.bannerDesc;
@@ -4286,6 +4362,160 @@
 
       function getStockTrackedProducts() {
         return state.products.filter(product => !SOCIAL_MEDIA_PRODUCT_IDS.has(product.id));
+      }
+
+      function addNewProductPackageRow() {
+        const row = document.createElement('div');
+        row.dataset.newProductPackageRow = 'true';
+        row.className = 'grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_10rem_auto] gap-2';
+        row.innerHTML = `
+          <input type="text" required maxlength="60" data-new-product-package-label aria-label="Nama paket" placeholder="Contoh: 1 Bulan" class="w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900" />
+          <input type="number" required min="0" step="1" data-new-product-package-price aria-label="Harga paket" placeholder="Harga (Rp)" class="w-full px-3 py-2 rounded-lg bg-white border border-line text-sm text-slate-900" />
+          <button type="button" data-remove-new-product-package class="px-3 py-2 rounded-lg text-xs font-semibold border border-rose-200 text-rose-700 hover:bg-rose-50">Hapus</button>
+        `;
+        document.getElementById('newProductPackageRows').appendChild(row);
+      }
+
+      function initializeAdminProductForm() {
+        const form = document.getElementById('adminAddProductForm');
+        const categorySelect = document.getElementById('newProductCategory');
+        const categories = Array.from(new Set([
+          ...PRODUCT_CATEGORY_ORDER,
+          ...state.products.map(product => product.category).filter(Boolean)
+        ]));
+        categorySelect.innerHTML = categories.map(category =>
+          `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`
+        ).join('');
+        addNewProductPackageRow();
+
+        document.getElementById('addProductPackageBtn').addEventListener('click', addNewProductPackageRow);
+        document.getElementById('newProductPackageRows').addEventListener('click', event => {
+          const button = event.target.closest('[data-remove-new-product-package]');
+          if (!button) return;
+          button.closest('[data-new-product-package-row]').remove();
+          if (!document.querySelector('[data-new-product-package-row]')) addNewProductPackageRow();
+        });
+
+        const logoInput = document.getElementById('newProductLogo');
+        const logoPreview = document.getElementById('newProductLogoPreview');
+        let logoPreviewUrl = '';
+        logoInput.addEventListener('change', () => {
+          if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+          logoPreviewUrl = '';
+          logoPreview.removeAttribute('src');
+          logoPreview.classList.add('hidden');
+
+          const file = logoInput.files[0];
+          if (!file) return;
+          if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+              file.size > 8 * 1024 * 1024) {
+            logoInput.value = '';
+            showToast(file.size > 8 * 1024 * 1024
+              ? 'Ukuran logo maksimal 8 MB.'
+              : 'Pilih logo berformat JPG, PNG, atau WEBP.');
+            return;
+          }
+          logoPreviewUrl = URL.createObjectURL(file);
+          logoPreview.src = logoPreviewUrl;
+          logoPreview.classList.remove('hidden');
+        });
+
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (!isAdminUnlocked) return;
+
+          const name = document.getElementById('newProductName').value.trim();
+          const category = categorySelect.value;
+          const description = document.getElementById('newProductDescription').value.trim();
+          const initialStockInput = document.getElementById('newProductStock');
+          const packageRows = Array.from(document.querySelectorAll('#newProductPackageRows [data-new-product-package-row]'));
+          const packages = packageRows.map(row => ({
+            label: row.querySelector('[data-new-product-package-label]').value.trim(),
+            price: Number(row.querySelector('[data-new-product-package-price]').value)
+          }));
+
+          if (!name || state.products.some(product => product.name.trim().toLowerCase() === name.toLowerCase())) {
+            showToast('Nama produk wajib diisi dan tidak boleh sama dengan produk yang sudah ada.');
+            return;
+          }
+          if (!initialStockInput.checkValidity() || !Number.isSafeInteger(Number(initialStockInput.value))) {
+            initialStockInput.reportValidity();
+            showToast('Stok awal harus berupa bilangan bulat 0 atau lebih.');
+            return;
+          }
+          if (!packages.length || packages.some(pkg =>
+            !pkg.label || !Number.isSafeInteger(pkg.price) || pkg.price < 0
+          )) {
+            showToast('Isi nama paket dan harga berupa bilangan bulat 0 atau lebih untuk setiap paket.');
+            return;
+          }
+          if (new Set(packages.map(pkg => pkg.label.toLowerCase())).size !== packages.length) {
+            showToast('Nama paket tidak boleh duplikat.');
+            return;
+          }
+
+          let image = '';
+          const logoFile = logoInput.files[0];
+          if (logoFile) {
+            try {
+              image = await compressImage(logoFile, { maxDimension: 512, maxDataLength: 250000 });
+            } catch (error) {
+              showToast(error.message || 'Logo tidak dapat diproses.');
+              return;
+            }
+          }
+
+          const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'produk';
+          let id = `p_custom_${slug}`;
+          let suffix = 2;
+          while (state.products.some(product => product.id === id)) {
+            id = `p_custom_${slug}_${suffix}`;
+            suffix += 1;
+          }
+          const product = {
+            id,
+            name,
+            category,
+            desc: description,
+            image,
+            packages,
+            stock: Number(initialStockInput.value),
+            sold: 0,
+            initialStock: Number(initialStockInput.value)
+          };
+          const previousProducts = state.products;
+          state.products = [...state.products, product];
+          if (!saveState()) {
+            state.products = previousProducts;
+            showToast('Produk gagal disimpan di browser ini. Periksa ruang penyimpanan lalu coba lagi.');
+            return;
+          }
+
+          try {
+            await syncProductToCloudflare(product);
+          } catch (error) {
+            state.products = previousProducts;
+            const rollbackSaved = saveState();
+            renderAll();
+            renderAdminProducts();
+            const warning = rollbackSaved ? '' : ' Data lokal gagal dipulihkan; muat ulang halaman.';
+            showToast(`Produk gagal disimpan ke Cloudflare: ${error.message}${warning}`);
+            return;
+          }
+
+          form.reset();
+          if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+          logoPreviewUrl = '';
+          logoPreview.removeAttribute('src');
+          logoPreview.classList.add('hidden');
+          document.getElementById('newProductPackageRows').innerHTML = '';
+          addNewProductPackageRow();
+          renderAll();
+          renderAdminProducts();
+          await syncFromCloudflare();
+          showToast(`Produk ${name} berhasil disimpan ke Cloudflare.`);
+        });
       }
 
       function renderAdminProducts() {
@@ -4751,25 +4981,25 @@
           return;
         }
 
-        const tagWasAdded = !state.tags.includes(tag);
-        if (tagWasAdded) state.tags.push(tag);
-
-        const testimonial = {
-          id: 't_' + Date.now(),
-          author,
-          product,
-          tag,
-          comment,
-          photo,
-          time: 'Baru saja'
-        };
-        state.testimonials.unshift(testimonial);
-
-        if (!saveState()) {
-          state.testimonials = state.testimonials.filter(item => item.id !== testimonial.id);
-          if (tagWasAdded) state.tags = state.tags.filter(item => item !== tag);
-          showToast('Tidak dapat menyimpan testimoni. Ruang penyimpanan browser mungkin penuh.');
+        let testimonial;
+        try {
+          const result = await cloudflareRequest('/api/testimonials', {
+            method: 'POST',
+            body: { testimonial: { author, product, tag, comment, photo } }
+          });
+          testimonial = result.testimonial;
+          if (!testimonial || typeof testimonial.id !== 'string') {
+            throw new Error('Respons simpan testimoni dari Cloudflare tidak valid.');
+          }
+        } catch (error) {
+          showToast(`Testimoni gagal disimpan ke Cloudflare: ${error.message}`);
           return;
+        }
+
+        state.testimonials.unshift(testimonial);
+        const browserCacheSaved = saveState();
+        if (!browserCacheSaved) {
+          console.error('Testimoni tersimpan di Cloudflare, tetapi cache browser gagal disimpan.');
         }
 
         activeTag = '#Semua';
@@ -4781,7 +5011,10 @@
         document.getElementById('testiTag').value = '#ProsesKilat';
         renderTags();
         renderTestimonials();
-        showToast('Testimoni berhasil ditambahkan!');
+        if (isAdminUnlocked) renderAdminTestimonials();
+        showToast(browserCacheSaved
+          ? 'Testimoni berhasil disimpan ke Cloudflare.'
+          : 'Testimoni tersimpan di Cloudflare, tetapi cache browser gagal disimpan.');
       });
 
       function openSideMenu() {
@@ -5009,6 +5242,7 @@
       }
 
       initializeOperatingHoursPickers();
+      initializeAdminProductForm();
       renderAll();
       initializeHeroCarousel();
       syncFromCloudflare();
@@ -5023,4 +5257,4 @@
       }
     </script>
   </body>
-  </html>
+  </html>xx

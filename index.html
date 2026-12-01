@@ -708,6 +708,16 @@
       #testiFormCard label {
         color: #0f172a !important;
       }
+      #testiForm .rating-choice:checked ~ .rating-choice-label,
+      #testiForm .rating-choice-label:hover,
+      #testiForm .rating-choice-label:hover ~ .rating-choice-label {
+        color: #f59e0b !important;
+      }
+      #testiForm .rating-choice:focus-visible + .rating-choice-label {
+        outline: 2px solid #0f172a;
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
       #testimonialGrid article,
       #testimonialHistoryGrid article {
         background-color: rgba(255, 255, 255, 0.68) !important;
@@ -983,9 +993,9 @@
       <!-- Catalog Section -->
       <section id="katalog" class="space-y-6">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h2 class="text-xl sm:text-2xl font-bold text-white">Katalog Produk &amp; Layanan</h2>
-            <p class="text-sm text-slate-400 mt-1">Klik tombol pesan pada produk untuk memilih kanal WhatsApp admin.</p>
+          <div class="w-fit max-w-full rounded-2xl border border-white/60 bg-white/70 px-4 py-3 shadow-sm backdrop-blur-md">
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Katalog Produk &amp; Layanan</h2>
+            <p class="text-sm text-slate-600 mt-1">Klik tombol pesan pada produk untuk memilih kanal WhatsApp admin.</p>
           </div>
 
           <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
@@ -1045,6 +1055,22 @@
                   <option value="">Pilih produk</option>
                 </select>
               </div>
+
+              <fieldset class="space-y-1">
+                <legend class="block text-xs font-medium text-slate-300 mb-1">Rating</legend>
+                <div class="flex flex-row-reverse justify-end" role="radiogroup" aria-label="Pilih rating bintang">
+                  <input id="testiRating5" class="rating-choice sr-only" type="radio" name="testiRating" value="5" required />
+                  <label for="testiRating5" class="rating-choice-label cursor-pointer px-0.5 text-3xl leading-none text-slate-400" title="5 bintang" aria-label="5 bintang">&#9733;</label>
+                  <input id="testiRating4" class="rating-choice sr-only" type="radio" name="testiRating" value="4" required />
+                  <label for="testiRating4" class="rating-choice-label cursor-pointer px-0.5 text-3xl leading-none text-slate-400" title="4 bintang" aria-label="4 bintang">&#9733;</label>
+                  <input id="testiRating3" class="rating-choice sr-only" type="radio" name="testiRating" value="3" required />
+                  <label for="testiRating3" class="rating-choice-label cursor-pointer px-0.5 text-3xl leading-none text-slate-400" title="3 bintang" aria-label="3 bintang">&#9733;</label>
+                  <input id="testiRating2" class="rating-choice sr-only" type="radio" name="testiRating" value="2" required />
+                  <label for="testiRating2" class="rating-choice-label cursor-pointer px-0.5 text-3xl leading-none text-slate-400" title="2 bintang" aria-label="2 bintang">&#9733;</label>
+                  <input id="testiRating1" class="rating-choice sr-only" type="radio" name="testiRating" value="1" required />
+                  <label for="testiRating1" class="rating-choice-label cursor-pointer px-0.5 text-3xl leading-none text-slate-400" title="1 bintang" aria-label="1 bintang">&#9733;</label>
+                </div>
+              </fieldset>
 
               <div>
                 <label for="testiTag" class="block text-xs font-medium text-slate-300 mb-1">#Tagar</label>
@@ -3332,11 +3358,11 @@
           }
           if (Array.isArray(remote.products)) {
             const remoteById = new Map(remote.products.map(product => [product.id, product]));
-            const mergedProducts = state.products.map(product =>
-              remoteById.has(product.id)
+            const mergedProducts = state.products
+              .filter(product => !product.id.startsWith('p_custom_') || remoteById.has(product.id))
+              .map(product => remoteById.has(product.id)
                 ? normalizeProductDurations({ ...product, ...remoteById.get(product.id) })
-                : product
-            );
+                : product);
             const existingIds = new Set(mergedProducts.map(product => product.id));
             remote.products.forEach(product => {
               if (!existingIds.has(product.id)) mergedProducts.push(normalizeProductDurations(product));
@@ -3973,6 +3999,7 @@
                 <span class="font-bold text-sm text-white">${escapeHtml(item.author)}</span>
                 <span class="text-xs font-semibold text-cyan-300">${escapeHtml(normalizeTag(item.tag))}</span>
               </div>
+              ${Number.isInteger(Number(item.rating)) && Number(item.rating) >= 1 && Number(item.rating) <= 5 ? `<div class="text-amber-400 text-sm" role="img" aria-label="Rating ${Number(item.rating)} dari 5">${'★'.repeat(Number(item.rating))}${'☆'.repeat(5 - Number(item.rating))}<span class="ml-1 text-xs text-slate-300">${Number(item.rating)}/5</span></div>` : ''}
               <div class="text-xs font-semibold text-emerald-400">${escapeHtml(item.product)}</div>
               ${item.photo ? `<img src="${escapeHtml(item.photo)}" alt="Foto testimoni ${escapeHtml(item.author)}" class="max-h-64 w-full rounded-xl border border-slate-200 object-contain bg-slate-50" loading="lazy" />` : ''}
               <p class="text-sm text-slate-300 leading-relaxed">"${escapeHtml(item.comment)}"</p>
@@ -4589,6 +4616,11 @@
                   <button type="button" data-save-stock-prod="${escapeHtml(prod.id)}" class="save-stock-btn mb-px px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-600">
                     Simpan
                   </button>
+                  ${prod.id.startsWith('p_custom_') ? `
+                    <button type="button" data-delete-custom-product="${escapeHtml(prod.id)}" class="delete-custom-product-btn mb-px px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-200">
+                      Hapus
+                    </button>
+                  ` : ''}
                 </div>
               </div>
             </div>
@@ -4658,6 +4690,40 @@
             renderAdminProducts();
             await syncFromCloudflare();
             showToast(`Stok ${target.name} berhasil disimpan ke Cloudflare.`);
+          });
+        });
+
+        list.querySelectorAll('.delete-custom-product-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (!isAdminUnlocked) return;
+            const product = state.products.find(item => item.id === btn.dataset.deleteCustomProduct);
+            if (!product || !product.id.startsWith('p_custom_')) return;
+            if (!window.confirm(`Hapus produk "${product.name}" dari katalog?`)) return;
+
+            const previousProducts = state.products;
+            state.products = state.products.filter(item => item.id !== product.id);
+            if (!saveState()) {
+              state.products = previousProducts;
+              showToast('Produk gagal dihapus dari browser ini. Periksa ruang penyimpanan lalu coba lagi.');
+              return;
+            }
+
+            try {
+              await saveCloudflareSection('products', state.products);
+            } catch (error) {
+              state.products = previousProducts;
+              const rollbackSaved = saveState();
+              renderAll();
+              renderAdminProducts();
+              const warning = rollbackSaved ? '' : ' Data lokal gagal dipulihkan; muat ulang halaman.';
+              showToast(`Produk gagal dihapus dari Cloudflare: ${error.message}${warning}`);
+              return;
+            }
+
+            renderAll();
+            renderAdminProducts();
+            await syncFromCloudflare();
+            showToast(`Produk ${product.name} berhasil dihapus.`);
           });
         });
       }
@@ -4897,6 +4963,7 @@
           <div class="rounded-xl border border-line bg-slatebg p-3.5 flex items-start justify-between gap-3">
             <div class="space-y-1">
               <div class="text-xs font-bold text-white">${escapeHtml(item.author)} · <span class="text-emerald-400">${escapeHtml(item.product)}</span> · <span class="text-cyan-300">${escapeHtml(normalizeTag(item.tag))}</span></div>
+              ${Number.isInteger(Number(item.rating)) && Number(item.rating) >= 1 && Number(item.rating) <= 5 ? `<div class="text-amber-400 text-xs" role="img" aria-label="Rating ${Number(item.rating)} dari 5">${'★'.repeat(Number(item.rating))}${'☆'.repeat(5 - Number(item.rating))} <span class="text-slate-400">${Number(item.rating)}/5</span></div>` : ''}
               <p class="text-xs text-slate-300">"${escapeHtml(item.comment)}"</p>
             </div>
             <button type="button" data-del-testi="${escapeHtml(item.id)}" class="del-testi-btn px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 shrink-0">
@@ -4906,13 +4973,33 @@
         `).join('');
 
         list.querySelectorAll('.del-testi-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.testimonials = state.testimonials.filter(t => t.id !== btn.dataset.delTesti);
-            saveState();
+          btn.addEventListener('click', async () => {
+            if (!isAdminUnlocked) return;
+            const previousTestimonials = state.testimonials;
+            state.testimonials = previousTestimonials.filter(t => t.id !== btn.dataset.delTesti);
+            if (!saveState()) {
+              state.testimonials = previousTestimonials;
+              showToast('Testimoni gagal dihapus dari browser ini.');
+              renderAdminTestimonials();
+              return;
+            }
+
+            try {
+              await saveCloudflareSection('testimonials', state.testimonials);
+            } catch (error) {
+              state.testimonials = previousTestimonials;
+              saveState();
+              renderTags();
+              renderTestimonials();
+              renderAdminTestimonials();
+              showToast(`Testimoni gagal dihapus dari Cloudflare: ${error.message}`);
+              return;
+            }
+
             renderTags();
             renderTestimonials();
             renderAdminTestimonials();
-            showToast('Testimoni dihapus.');
+            showToast('Testimoni berhasil dihapus dari Cloudflare.');
           });
         });
       }
@@ -4968,9 +5055,14 @@
         e.preventDefault();
         const author = document.getElementById('testiAuthor').value.trim();
         const product = document.getElementById('testiProduct').value.trim();
+        const rating = Number(document.querySelector('input[name="testiRating"]:checked')?.value || 0);
         const tag = normalizeTag(document.getElementById('testiTag').value);
         const comment = document.getElementById('testiComment').value.trim();
         if (!author || !product || !comment) return;
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+          showToast('Pilih rating bintang dari 1 sampai 5.');
+          return;
+        }
 
         let photo = '';
         try {
@@ -4985,7 +5077,7 @@
         try {
           const result = await cloudflareRequest('/api/testimonials', {
             method: 'POST',
-            body: { testimonial: { author, product, tag, comment, photo } }
+            body: { testimonial: { author, product, rating, tag, comment, photo } }
           });
           testimonial = result.testimonial;
           if (!testimonial || typeof testimonial.id !== 'string') {
